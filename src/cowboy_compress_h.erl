@@ -254,6 +254,8 @@ gzip_data({data, fin, Data0}, State=#state{deflate=Z}) ->
 	zlib:close(Z),
 	{{data, fin, Data}, State#state{deflate=undefined}}.
 
+read_file({sendfile, _Offset, 0, _Path}) ->
+	{ok, <<>>};
 read_file({sendfile, Offset, Bytes, Path}) ->
 	{ok, IoDevice} = file:open(Path, [read, raw, binary]),
 	try
@@ -261,7 +263,10 @@ read_file({sendfile, Offset, Bytes, Path}) ->
 			0 -> ok;
 			_ -> file:position(IoDevice, {bof, Offset})
 		end,
-		file:read(IoDevice, Bytes)
+		case file:read(IoDevice, Bytes) of
+			eof -> {ok, <<>>};
+			Result -> Result
+		end
 	after
 		file:close(IoDevice)
 	end.
