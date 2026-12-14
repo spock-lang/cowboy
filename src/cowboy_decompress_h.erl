@@ -65,7 +65,7 @@ data(StreamID, IsFin, Data, State=#state{next=Next0, inflate=undefined}) ->
 data(StreamID, IsFin, Data, State=#state{next=Next0, enabled=false, read_body_buffer=Buffer}) ->
 	{Commands, Next} = cowboy_stream:data(StreamID, IsFin,
 		buffer_to_binary([Data|Buffer]), Next0),
-	fold(Commands, State#state{next=Next, read_body_is_fin=IsFin});
+	fold(Commands, State#state{next=Next, read_body_buffer=[], read_body_is_fin=IsFin});
 data(StreamID, IsFin, Data0, State0=#state{next=Next0, ratio_limit=RatioLimit,
 		inflate=Z, is_reading=true, read_body_buffer=Buffer}) ->
 	Data = buffer_to_iovec([Data0|Buffer]),
