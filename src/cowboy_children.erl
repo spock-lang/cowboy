@@ -77,6 +77,9 @@ down(Children0, Pid) ->
 shutdown(Children0, StreamID) ->
 	[
 		case Child of
+			#child{pid=Pid, streamid=StreamID, shutdown=infinity} ->
+				exit(Pid, shutdown),
+				Child#child{streamid=undefined, timer=undefined};
 			#child{pid=Pid, streamid=StreamID, shutdown=Shutdown} ->
 				exit(Pid, shutdown),
 				Ref = erlang:start_timer(Shutdown, self(), {shutdown, Pid}),
@@ -136,13 +139,15 @@ terminate_loop([], TRef) ->
 terminate_loop(Children, TRef) ->
 	receive
 		{'EXIT', Pid, _} when TRef =:= undefined ->
-			{value, #child{shutdown=Shutdown}, Children1}
-				= lists:keytake(Pid, #child.pid, Children),
-			%% We delayed the creation of the timer. If a process with
-			%% infinity shutdown just ended, we might have to start that timer.
-			case Shutdown of
-				infinity -> before_terminate_loop(Children1);
-				_ -> terminate_loop(Children1, TRef)
+			case lists:keytake(Pid, #child.pid, Children) of
+				{value, #child{shutdown=infinity}, Children1} ->
+					%% We delayed the creation of the timer. If a process with
+					%% infinity shutdown just ended, we might have to start that timer.
+					before_terminate_loop(Children1);
+				{value, #child{}, Children1} ->
+					terminate_loop(Children1, TRef);
+				false ->
+					terminate_loop(Children, TRef)
 			end;
 		{'EXIT', Pid, _} ->
 			terminate_loop(lists:keydelete(Pid, #child.pid, Children), TRef);
