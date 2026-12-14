@@ -88,11 +88,13 @@ data(StreamID, IsFin, Data, State=#state{
 %%
 %% There is no buffering done in auto mode.
 data(StreamID, IsFin, Data, State=#state{read_body_pid=Pid, read_body_ref=Ref,
-		read_body_length=auto, body_length=BodyLen}) ->
+		read_body_length=auto, body_length=BodyLen0}) ->
+	BodyLen = BodyLen0 + byte_size(Data),
 	send_request_body(Pid, Ref, IsFin, BodyLen, Data),
 	do_data(StreamID, IsFin, Data, [{flow, byte_size(Data)}], State#state{
+		expect=undefined,
+		read_body_is_fin=IsFin,
 		read_body_ref=undefined,
-		%% @todo This is wrong, it's missing byte_size(Data).
 		body_length=BodyLen
 	});
 %% Stream is waiting for data but we didn't receive enough to send yet.
@@ -159,7 +161,7 @@ info(StreamID, Exit={'EXIT', Pid, Reason}, State=#state{ref=Ref, pid=Pid}) ->
 		{error_response, 500, #{<<"content-length">> => <<"0">>}, <<>>}
 	|Commands], State);
 %% Request body, auto mode, no body buffered.
-info(StreamID, Info={read_body, Pid, Ref, auto, infinity}, State=#state{read_body_buffer= <<>>}) ->
+info(StreamID, Info={read_body, Pid, Ref, auto, infinity}, State=#state{read_body_is_fin=nofin, read_body_buffer= <<>>}) ->
 	do_info(StreamID, Info, [], State#state{
 		read_body_pid=Pid,
 		read_body_ref=Ref,
